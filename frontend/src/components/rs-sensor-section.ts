@@ -23,6 +23,9 @@ import {
   MIN_HUMIDITY_MAX,
   MIN_HUMIDITY_MIN,
   MIN_OCCUPANCY_ECO_DELAY,
+  WINDOW_DETECTION_DROP,
+  WINDOW_DETECTION_PAUSE,
+  WINDOW_DETECTION_WINDOW,
 } from "../utils/constants";
 import "./shared/rs-field";
 import "./shared/rs-number-field";
@@ -100,6 +103,10 @@ export class RsSensorSection extends LitElement {
   @property({ attribute: false }) public windowSensors: Set<string> = new Set();
   @property({ type: Number }) public windowOpenDelay = 0;
   @property({ type: Number }) public windowCloseDelay = 0;
+  @property({ type: Boolean }) public windowDetectionEnabled = false;
+  @property({ type: Number }) public windowDetectionDrop = WINDOW_DETECTION_DROP.default;
+  @property({ type: Number }) public windowDetectionWindow = WINDOW_DETECTION_WINDOW.default;
+  @property({ type: Number }) public windowDetectionPause = WINDOW_DETECTION_PAUSE.default;
   @property({ type: String }) public co2Sensor = "";
   @property({ type: Number }) public co2Threshold = DEFAULT_CO2_THRESHOLD;
   @property({ type: String }) public vocSensor = "";
@@ -278,6 +285,7 @@ export class RsSensorSection extends LitElement {
           open ? "var(--rs-warn)" : "",
         );
       })}
+      ${this._renderWindowDetectionRow()}
       ${[...this.occupancySensors].map((id) => {
         const on = this.hass.states[id]?.state === "on";
         return this._row(
@@ -987,7 +995,96 @@ export class RsSensorSection extends LitElement {
     </rs-field>`;
   }
 
+  /** View mode: temperature-drop window detection (fork), shown while it is on. */
+  private _renderWindowDetectionRow() {
+    if (!this.windowDetectionEnabled || !this.temperatureSensor) return nothing;
+    const l = this.hass.language;
+    const detected = this.live?.window_detected === true;
+    return html`<rs-list-row
+      .icon=${detected ? "mdi:window-open-variant" : "mdi:thermometer-chevron-down"}
+      .iconColor=${detected ? "var(--rs-warn)" : ""}
+      .heading=${localize("sensors.window_detection", l)}
+      .secondary=${localize("sensors.window_detection_summary", l, {
+        drop: formatNumber(this.windowDetectionDrop, this.hass, 1),
+        window: this.windowDetectionWindow,
+        pause: this.windowDetectionPause,
+      })}
+      .value=${localize(
+        detected ? "sensors.window_detection_detected" : "sensors.window_detection_watching",
+        l,
+      )}
+    ></rs-list-row>`;
+  }
+
+  /** Edit mode: switch and limits for temperature-drop window detection (fork). */
+  private _renderWindowDetection(l: string) {
+    // The backend runs the detector only on a room temperature sensor: a valve's own
+    // reading falls whenever the valve closes.
+    const hasTempSensor = !!this.temperatureSensor;
+    const active = hasTempSensor && this.windowDetectionEnabled;
+    return html`
+      <rs-list-row
+        switch
+        wrap
+        .heading=${localize("sensors.window_detection", l)}
+        .checked=${active}
+        .disabled=${!hasTempSensor}
+        @toggle-changed=${(e: CustomEvent<boolean>) =>
+          this._fireSensorChanged("window_detection_enabled", e.detail)}
+      >
+        <rs-info-icon
+          slot="end"
+          .text=${localize("sensors.window_detection_info", l)}
+        ></rs-info-icon>
+      </rs-list-row>
+      ${
+        hasTempSensor
+          ? nothing
+          : html`<p class="note">${localize("sensors.window_detection_no_sensor", l)}</p>`
+      }
+      ${
+        active
+          ? html`<div class="pair">
+                <rs-number-field
+                  .label=${localize("sensors.window_detection_drop", l)}
+                  suffix="°C"
+                  .min=${WINDOW_DETECTION_DROP.min}
+                  .max=${WINDOW_DETECTION_DROP.max}
+                  .step=${0.1}
+                  .value=${this.windowDetectionDrop}
+                  @value-changed=${(e: CustomEvent<{ value: number }>) =>
+                    this._fireSensorChanged("window_detection_drop", e.detail.value)}
+                ></rs-number-field>
+                <rs-number-field
+                  .label=${localize("sensors.window_detection_window", l)}
+                  suffix="min"
+                  .min=${WINDOW_DETECTION_WINDOW.min}
+                  .max=${WINDOW_DETECTION_WINDOW.max}
+                  .value=${this.windowDetectionWindow}
+                  @value-changed=${(e: CustomEvent<{ value: number }>) =>
+                    this._fireSensorChanged("window_detection_window", e.detail.value)}
+                ></rs-number-field>
+              </div>
+              <rs-number-field
+                .label=${localize("sensors.window_detection_pause", l)}
+                .info=${localize("sensors.window_detection_pause_info", l)}
+                suffix="min"
+                .min=${WINDOW_DETECTION_PAUSE.min}
+                .max=${WINDOW_DETECTION_PAUSE.max}
+                .value=${this.windowDetectionPause}
+                @value-changed=${(e: CustomEvent<{ value: number }>) =>
+                  this._fireSensorChanged("window_detection_pause", e.detail.value)}
+              ></rs-number-field>`
+          : nothing
+      }
+    `;
+  }
+
   private _renderWindowSettings(l: string) {
+    return html`${this._renderWindowDelays(l)}${this._renderWindowDetection(l)}`;
+  }
+
+  private _renderWindowDelays(l: string) {
     if (this.windowSensors.size === 0) return nothing;
     return html`
       <div class="pair">

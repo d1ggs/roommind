@@ -49,7 +49,13 @@ import { showToast } from "../utils/toast";
 import { fireSaveStatus } from "../utils/events";
 import { deviceAbilities, modeFits, resolveHeatingSystemType } from "../utils/device-utils";
 import { preheatSides, type PreheatSides } from "../utils/preheat-sides";
-import { DEFAULT_CO2_THRESHOLD, DEFAULT_OCCUPANCY_ECO_DELAY } from "../utils/constants";
+import {
+  DEFAULT_CO2_THRESHOLD,
+  DEFAULT_OCCUPANCY_ECO_DELAY,
+  WINDOW_DETECTION_DROP,
+  WINDOW_DETECTION_PAUSE,
+  WINDOW_DETECTION_WINDOW,
+} from "../utils/constants";
 import { NO_OVERRIDE, type EffectiveOverride } from "../utils/override";
 import { tokens } from "../styles/tokens";
 
@@ -147,6 +153,28 @@ const ROOM_FIELDS: [string, RoomFieldSync][] = [
   ["window_sensors", asSet("_selectedWindowSensors", (c) => c?.window_sensors ?? [])],
   ["window_open_delay", plain("_windowOpenDelay", (c) => c?.window_open_delay ?? 0)],
   ["window_close_delay", plain("_windowCloseDelay", (c) => c?.window_close_delay ?? 0)],
+  [
+    "window_detection_enabled",
+    plain("_windowDetectionEnabled", (c) => c?.window_detection_enabled ?? false),
+  ],
+  [
+    "window_detection_drop",
+    plain("_windowDetectionDrop", (c) => c?.window_detection_drop ?? WINDOW_DETECTION_DROP.default),
+  ],
+  [
+    "window_detection_window",
+    plain(
+      "_windowDetectionWindow",
+      (c) => c?.window_detection_window ?? WINDOW_DETECTION_WINDOW.default,
+    ),
+  ],
+  [
+    "window_detection_pause",
+    plain(
+      "_windowDetectionPause",
+      (c) => c?.window_detection_pause ?? WINDOW_DETECTION_PAUSE.default,
+    ),
+  ],
   ["climate_mode", plain("_climateMode", (c) => c?.climate_mode ?? "auto")],
   ["schedules", plain("_schedules", (c) => c?.schedules ?? [])],
   [
@@ -301,6 +329,10 @@ export class RsRoomDetail extends LitElement {
   @state() private _selectedWindowSensors: Set<string> = new Set();
   @state() private _windowOpenDelay = 0;
   @state() private _windowCloseDelay = 0;
+  @state() private _windowDetectionEnabled = false;
+  @state() private _windowDetectionDrop = WINDOW_DETECTION_DROP.default;
+  @state() private _windowDetectionWindow = WINDOW_DETECTION_WINDOW.default;
+  @state() private _windowDetectionPause = WINDOW_DETECTION_PAUSE.default;
   @state() private _climateMode: ClimateMode = "auto";
   @state() private _schedules: ScheduleEntry[] = [];
   @state() private _scheduleSelectorEntity = "";
@@ -859,6 +891,10 @@ export class RsRoomDetail extends LitElement {
         .windowSensors=${this._selectedWindowSensors}
         .windowOpenDelay=${this._windowOpenDelay}
         .windowCloseDelay=${this._windowCloseDelay}
+        .windowDetectionEnabled=${this._windowDetectionEnabled}
+        .windowDetectionDrop=${this._windowDetectionDrop}
+        .windowDetectionWindow=${this._windowDetectionWindow}
+        .windowDetectionPause=${this._windowDetectionPause}
         .heatingSystemType=${resolveHeatingSystemType(this._devices)}
         .language=${l}
       ></rs-sensor-section>
@@ -1129,6 +1165,10 @@ export class RsRoomDetail extends LitElement {
             .windowSensors=${this._selectedWindowSensors}
             .windowOpenDelay=${this._windowOpenDelay}
             .windowCloseDelay=${this._windowCloseDelay}
+            .windowDetectionEnabled=${this._windowDetectionEnabled}
+            .windowDetectionDrop=${this._windowDetectionDrop}
+            .windowDetectionWindow=${this._windowDetectionWindow}
+            .windowDetectionPause=${this._windowDetectionPause}
             .heatingSystemType=${resolveHeatingSystemType(this._devices)}
             .language=${this.hass.language}
             @sensor-changed=${this._onSensorChanged}
@@ -1475,6 +1515,14 @@ export class RsRoomDetail extends LitElement {
       this._windowOpenDelay = value as number;
     } else if (key === "window_close_delay") {
       this._windowCloseDelay = value as number;
+    } else if (key === "window_detection_enabled") {
+      this._windowDetectionEnabled = value as boolean;
+    } else if (key === "window_detection_drop") {
+      this._windowDetectionDrop = value as number;
+    } else if (key === "window_detection_window") {
+      this._windowDetectionWindow = value as number;
+    } else if (key === "window_detection_pause") {
+      this._windowDetectionPause = value as number;
     } else if (key === "mold_enabled") {
       this._moldEnabled = value as boolean;
     } else if (key === "mold_prevention_intensity") {

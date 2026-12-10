@@ -223,6 +223,11 @@ export interface RoomConfig {
   window_sensors: string[];
   window_open_delay: number;
   window_close_delay: number;
+  /** Open-window detection from a fast room temperature drop (fork); needs a room temperature sensor. */
+  window_detection_enabled?: boolean;
+  window_detection_drop?: number;
+  window_detection_window?: number;
+  window_detection_pause?: number;
   climate_mode: ClimateMode;
   schedules: ScheduleEntry[];
   schedule_selector_entity: string;
