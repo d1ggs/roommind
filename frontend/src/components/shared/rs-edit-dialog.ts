@@ -99,8 +99,15 @@ export class RsEditDialog extends LitElement {
     tokens,
     alertStyles,
     css`
+      /* The dialog is position: fixed, so it escapes the safe-area padding Home Assistant puts
+         on the panel container: it has to keep clear of the status bar, notch and home indicator
+         itself. HA's --safe-area-inset-* also carry the values the companion apps inject. */
       :host {
         display: contents;
+        --rs-safe-top: var(--safe-area-inset-top, env(safe-area-inset-top, 0px));
+        --rs-safe-bottom: var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px));
+        --rs-safe-left: var(--safe-area-inset-left, env(safe-area-inset-left, 0px));
+        --rs-safe-right: var(--safe-area-inset-right, env(safe-area-inset-right, 0px));
       }
 
       .backdrop {
@@ -112,7 +119,8 @@ export class RsEditDialog extends LitElement {
         display: flex;
         align-items: flex-start;
         justify-content: center;
-        padding: 32px 16px;
+        padding: max(32px, var(--rs-safe-top)) max(16px, var(--rs-safe-right))
+          max(32px, var(--rs-safe-bottom)) max(16px, var(--rs-safe-left));
         box-sizing: border-box;
         overflow-y: auto;
         animation: fade-in 0.18s ease-out;
@@ -134,7 +142,7 @@ export class RsEditDialog extends LitElement {
         max-width: 760px;
         display: flex;
         flex-direction: column;
-        max-height: calc(100vh - 64px);
+        max-height: calc(100vh - max(32px, var(--rs-safe-top)) - max(32px, var(--rs-safe-bottom)));
         animation: pop-in 0.18s ease-out;
       }
 
@@ -155,6 +163,8 @@ export class RsEditDialog extends LitElement {
           max-width: 100%;
           max-height: 100vh;
           border-radius: 0;
+          box-sizing: border-box;
+          padding: var(--rs-safe-top) var(--rs-safe-right) var(--rs-safe-bottom) var(--rs-safe-left);
         }
       }
 
@@ -165,7 +175,7 @@ export class RsEditDialog extends LitElement {
         :host([sheet]) .dialog {
           max-height: 88vh;
           border-radius: 14px 14px 0 0;
-          padding-bottom: env(safe-area-inset-bottom);
+          padding-top: 0;
           animation: sheet-in 0.2s ease-out;
         }
       }
