@@ -3637,15 +3637,18 @@ class MPCController:
         offset = self._direct_offsets.get(eid, 0.0) if self.has_external_sensor else 0.0
         return celsius_to_ha_temp(self.hass, effective_target + offset)
 
-    def _keeps_rounded(self, eid: str | None, desired: Any, current: Any) -> bool:
-        """True when the device answered this very setpoint with *current*, its own rounding (#589).
+    def _holds(self, eid: str | None, attr: str, desired: Any, current: Any) -> bool:
+        """True when the device shows *desired* for *attr*, or *current* as its own rounding of it (#589, #544).
 
-        A TRV without a reported step keeps 23.9 as 23.5; sending 23.9 again would only
-        repeat that, every cycle, on a battery device.
+        A TRV without a reported step keeps 23.9 as 23.5, a HomeKit Ecobee in a °F house
+        shows the 69.8 of its range as 70; sending the value again would only repeat that,
+        every cycle.
         """
+        if round(float(current), 1) == round(float(desired), 1):
+            return True
         if self._device_setpoints is None or not eid:
             return False
-        kept = self._device_setpoints.rounded_to(eid, "temperature", float(desired))
+        kept = self._device_setpoints.rounded_to(eid, attr, float(desired))
         return kept is not None and round(kept, 1) == round(float(current), 1)
 
     def _head_offset(self, eid: str, intent: str) -> float:
@@ -4053,8 +4056,8 @@ class MPCController:
                         and des_low is not None
                         and cur_high is not None
                         and des_high is not None
-                        and round(cur_low, 1) == round(des_low, 1)
-                        and round(cur_high, 1) == round(des_high, 1)
+                        and self._holds(eid, "target_temp_low", des_low, cur_low)
+                        and self._holds(eid, "target_temp_high", des_high, cur_high)
                     ):
                         skip = confirmed = True
                 else:
@@ -4065,7 +4068,7 @@ class MPCController:
                             ha_deadband = celsius_delta_to_ha(self.hass, deadband)
                             if abs(float(current) - float(desired)) < ha_deadband:
                                 skip = True
-                        elif round(current, 1) == round(desired, 1) or self._keeps_rounded(eid, desired, current):
+                        elif self._holds(eid, "temperature", desired, current):
                             skip = confirmed = True
 
         # Fallback: check sent-command cache (for IR devices without state feedback).
